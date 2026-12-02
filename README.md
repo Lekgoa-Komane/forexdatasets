@@ -13,7 +13,7 @@ The pipeline follows a structured, modular ETL (Extract, Transform, Load) design
 ```
 
 1. **Configuration (`01_config.R`)**: Validates environment parameters, directory structures, asset definitions, and mapping formats upfront to prevent downstream pipeline crashes. It constructs a centralized ticker metadata matrix.
-2. **Extraction (`02_extract.R`)**: Handles multi-source data acquisition. Hourly records are loaded locally, while daily records dynamically route between local partitions or web scrapers (`chromote`/`polite`) depending on the designated data source.
+2. **Extraction (`02_extract.R`)**: Handles multi-source data acquisition. Hourly records are loaded locally, while daily records dynamically route between local partitions or the web scraper (headless Google Chrome from the command line, with `polite` for `robots.txt`) depending on the designated data source.
 3. **Data Transformation & Update (`03_dataupadate.R`)**: Performs strict UTC date conversion, deduplication, anti-joins against existing parquet histories, and time-series aggregation (generating 4-hour, weekly, monthly, and quarterly candles).
 4. **CFTC COT Pipeline (`04_cot_report.R`)**: Automates the downloading, unpacking, standardizing, and caching of Commitments of Traders (COT) report archives from the CFTC.
 5. **Persistence & Access (`05_save_and-get.R` / `06_save_and_get.R`)**: Implements atomic write patterns (`.tmp` swap to prevent file corruption) using Apache Arrow Parquet files, alongside retrieval functions (`get_dataset` and `get_cot_dataset`) featuring advanced filtering options.
@@ -28,7 +28,39 @@ Data ingestion combines high-frequency local files with dynamic web extraction. 
 * **The Restriction**: Stooq (`https://stooq.com/`) enforces strict security policies, rate limits, and anti-scraping mechanisms (including blocking automated script access or enforcing CAPTCHAs on rapid programmatic queries). Attempts to write direct automated scraping loops for bulk historical files typically result in IP blocks or connection drops.
 * **The Solution**: Bulk point-in-time snapshots and daily datasets from Stooq (`https://stooq.com/db/h/`) are **manually downloaded** and placed into the local directory base (`config$paths$local_base`). 
 * **Pipeline Integration**: Once populated locally, the extraction modules (`extract_local_daily`) seamlessly parse, validate, and convert these manual downloads into clean, standardized structures, bypassing live network restrictions while retaining access to deep historical series.
-* **Alternative Web Scrapers**: For sources permitting polite scraping, `web_scraper()` utilizes `polite` (respecting `robots.txt` rules with controlled delays) alongside headless Google Chrome sessions via `chromote` with stealth modifications (overriding `navigator.webdriver` flags) to safely scrape rendered HTML tables from supported web endpoints.
+* **Web Scraper for Stooq Futures Tables**: For the futures series that cannot be downloaded in bulk, `web_scraper()` reads the daily history table straight from the Stooq page. It checks `robots.txt` with `polite`, runs headless Google Chrome from the command line so the page's JavaScript can finish, and parses the table with `rvest`. Details are in the next section.
+
+### Web Scraper Details (Headless Chrome via the Command Line)
+
+**How one ticker is scraped**
+
+1. Skip at once if Stooq has already blocked the current R session (see *Daily hits limit* below).
+2. Wait `delay_between_requests` seconds (with a little randomness), then check `robots.txt` with `polite`.
+3. Run Google Chrome with `system2()` (`--headless=new --dump-dom`) using a temporary profile folder named after the R process ID, so separate processes never share a profile. The folder is deleted afterwards.
+4. Parse the table (CSS selector from `config$web$stooq$table_id`) with `rvest`.
+5. Save the table to a CSV in the local data folder and return it. A failed scrape returns `NULL` and logs the reason.
+
+**The data is kept raw.** The table is saved exactly as Stooq shows it. Dates stay text (for example `30 Nov 2026`), and `Volume` and `Open Interest` can contain commas (for example `12,589`), so they are text for some tickers. Later steps convert the types.
+
+**Config keys used** (under `web:` in `config.yml`)
+
+| Key | Purpose |
+|---|---|
+| `chrome_path` | Full path to the Chrome program (for example `/usr/bin/google-chrome-stable`) |
+| `chrome_cache_dir` | Parent folder for the temporary Chrome profile |
+| `timeout` | Seconds Chrome is given to load the page. The hard stop for a frozen Chrome is three times this value |
+| `delay_between_requests` | Seconds to wait before each ticker |
+| `user_agent` | User agent used for `robots.txt` and sent by Chrome (first value is used) |
+| `stooq$base_url`, `stooq$table_id` | Site address and the CSS selector of the price table |
+
+**Daily hits limit.** Stooq allows only a limited number of page loads per day. When the limit is reached, the page still loads but the data table is hidden and the page says *"Exceeded the daily site hits limit"*. `web_scraper()` detects this message, sets the option `forexdatasets.stooq_blocked`, and skips the remaining tickers in that R session. Wait until the next day and try again. To stay within the limit:
+
+* Run the scraping step one ticker at a time (no parallel workers). The delay and the block flag only work inside one R process.
+* Run the pipeline on a schedule (for example weekly) instead of repeatedly.
+* Test with one ticker, or with a saved copy of the page, not with the whole set.
+* In a `{targets}` pipeline, turn a failed scrape into an error (`stop()`) so only the failed branches are retried on the next run.
+
+**Why not `chromote`?** An earlier version used the `chromote` package. It needs the `websocket` package, which failed to compile on current Arch Linux because of the newer OpenSSL. Running Chrome directly needs no extra R packages and is easier to rebuild and to test.
 
 ---
 
@@ -41,7 +73,7 @@ Data ingestion combines high-frequency local files with dynamic web extraction. 
 ### 2. Extraction Engine (`02_extract.R`)
 * `extract_hourly_data(ticker_row, source_paths, config)`: Reads raw hourly feeds, applies column mappings, forces UTC timestamps, and filters columns.
 * `extract_daily_data(ticker_row, sources, config)`: Intelligent router directing execution to `extract_local_daily()` or `web_scraper()` based on the asset's defined `data_source`.
-* `web_scraper(...)`: Manages headless browser sessions with user-agent spoofing and DOM element tracking to extract daily tables.
+* `web_scraper(...)`: Reads a Stooq futures history table with headless Google Chrome (command line), checks `robots.txt` first, saves the raw table to CSV, and returns `NULL` on any failure or when the Stooq daily hits limit is reached.
 
 ### 3. Update & Timeframe Aggregation (`03_dataupadate.R`)
 * `update_h1_data(...)` / `update_daily_data(...)`: Preloads existing parquet partitions, performs global anti-joins to isolate fresh records, cleans duplicates, and merges data while protecting time-series continuity.
@@ -63,6 +95,7 @@ Data ingestion combines high-frequency local files with dynamic web extraction. 
 
 ### Prerequisites
 * R (version 4.0 or higher recommended)
+* Google Chrome or Chromium installed, with its full path set in `config$web$chrome_path` (needed only for the web scraper)
 * Required R Packages:
   * `data.table` (High-performance data manipulation)
   * `arrow` (Parquet file reading and writing)
@@ -71,7 +104,6 @@ Data ingestion combines high-frequency local files with dynamic web extraction. 
   * `logger` (Logging and diagnostics)
   * `polite` & `robotstxt` (Polite web interaction)
   * `rvest` (HTML parsing)
-  * `chromote` (Headless browser automation)
   * `lubridate` (Date-time manipulation)
   * `tidyselect` (Column selection helpers)
 

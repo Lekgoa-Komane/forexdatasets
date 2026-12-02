@@ -427,14 +427,14 @@ extract_local_daily <- function(
 
 #' Scrape daily data from a web source
 #'
-#' Uses a headless Chromote session with a polite user agent to retrieve
-#' daily data from stooq. Respects robots.txt, extracts the HTML table,
-#' and saves the raw data to a local CSV file for future use.
+#' Uses headless Chrome via CLI to retrieve daily data from stooq.
+#' Respects robots.txt, extracts the HTML table, and saves the raw data
+#' to a local CSV file for future use.
 #'
 #' @param ticker Character string. Ticker symbol.
 #' @param asset_class Character string. Asset class (e.g., `"Commodity_Futures"`).
 #' @param data_source Character string. Source name (e.g., `"stooq"`).
-#' @param url_path Character string. The full URL to scrape.
+#' @param url_path Character string. The full URL to scrape (from ticker_metadata$source_path).
 #' @param config A validated configuration list.
 #'
 #' @return A `data.table` with the scraped data, or `NULL` if the scrape
@@ -444,8 +444,7 @@ extract_local_daily <- function(
 #' @importFrom logger log_info log_error
 #' @importFrom polite bow
 #' @importFrom robotstxt paths_allowed
-#' @importFrom rvest read_html html_element html_table
-#' @importFrom chromote ChromoteSession
+#' @importFrom rvest read_html html_element html_table html_text2
 #' @noRd
 
 web_scraper <- function(ticker, asset_class, data_source, url_path, config) {
@@ -455,24 +454,30 @@ web_scraper <- function(ticker, asset_class, data_source, url_path, config) {
     url = url_path
   )
 
+  if (isTRUE(getOption("forexdatasets.stooq_blocked"))) {
+    log_error("Skipping {ticker}: Stooq limit already reached", ticker = ticker)
+    return(NULL)
+  }
+
   css <- config$web[[data_source]]$table_id
 
-  # 1. Prepare File Path
+  # 1. Prepare File Path (dynamically supports both Commodity_Futures & Currency_Futures)
   file_path <- file.path(
     config$paths$local_base,
-    config$directory_map$Commodity_Futures$daily[[data_source]],
+    config$directory_map[[asset_class]]$daily[[data_source]],
     paste0(ticker, config$data_format$fut_extension)
   )
+
+  Sys.sleep(runif(1, 0.8, 1.2) * config$web$delay_between_requests)
 
   # ---------- 1. Use polite session for robots.txt ----------
   session <- polite::bow(
     url = config$web[[data_source]]$base_url,
-    user_agent = config$web$user_agent[1], # e.g. "Googlebot/2.1"
+    user_agent = config$web$user_agent[1],
     force = FALSE,
     delay = 10
   )
 
-  # Check if the path is allowed by robots.txt
   log_info(
     "Checking robots.txt for {url} with user-agent '{ua}'",
     url = session$url,
@@ -493,71 +498,75 @@ web_scraper <- function(ticker, asset_class, data_source, url_path, config) {
     log_info("Path allowed by robots.txt: {path}", path = session$url)
   }
 
-  # ---------- 2. Use Chromote with the same user-agent ----------
-  b <- NULL
+  # ---------- 2. Use Headless Chrome via CLI ----------
   tryCatch(
     {
-      b <- ChromoteSession$new()
-
-      # Apply the same user-agent from the polite session
-      b$Emulation$setUserAgentOverride(userAgent = session$user_agent)
-      # Stealth tweaks (optional but recommended)
-      b$Emulation$setDeviceMetricsOverride(
-        width = 1920,
-        height = 1080,
-        deviceScaleFactor = 1,
-        mobile = FALSE
+      chrome_bin <- config$web$chrome_path
+      cache_dir <- file.path(
+        path.expand(config$web$chrome_cache_dir),
+        Sys.getpid()
       )
-      b$Page$addScriptToEvaluateOnNewDocument(
-        source = paste(
-          "Object.defineProperty(navigator,",
-          "'webdriver',",
-          "{get: () => undefined});"
-        )
+      budget_ms <- as.integer(config$web$timeout * 1000)
+
+      # Automatically delete this worker's temporary Chrome profile when done
+      on.exit(unlink(cache_dir, recursive = TRUE, force = TRUE), add = TRUE)
+
+      html <- system2(
+        chrome_bin,
+        c(
+          "--headless=new",
+          "--disable-gpu",
+          "--disable-webgl",
+          "--disable-3d-apis",
+          "--disable-software-rasterizer",
+          "--no-sandbox",
+          "--log-level=3",
+          paste0("--virtual-time-budget=", budget_ms),
+          paste0("--user-data-dir=", cache_dir),
+          paste0("--user-agent=", shQuote(session$user_agent)),
+          "--dump-dom",
+          shQuote(url_path)
+        ),
+        stdout = TRUE,
+        stderr = FALSE,
+        timeout = config$web$timeout * 3
       )
 
-      # Navigate to the daily page
-      b$Page$navigate(url_path)
+      if (length(html) == 0) {
+        stop("Headless Chrome returned empty output")
+      }
 
-      # Wait for the data table to appear
-      log_info(paste0("Waiting for table ", css, " to load..."))
-      timeout <- 15
-      start <- Sys.time()
-      table_ready <- FALSE
-      while (difftime(Sys.time(), start, units = "secs") < timeout) {
-        Sys.sleep(0.5)
-        ready <- b$Runtime$evaluate(
-          paste0("document.querySelector('", css, " tbody tr') !== null")
-        )$result$value
-        if (isTRUE(ready)) {
-          table_ready <- TRUE
-          break
+      # ---------- 3. Parse table ----------
+      doc <- rvest::read_html(paste(html, collapse = "\n"))
+      tbl <- rvest::html_element(doc, css)
+
+      if (inherits(tbl, "xml_missing")) {
+        if (
+          grepl(
+            "Exceeded the daily site hits limit",
+            paste(html, collapse = "\n"),
+            fixed = TRUE
+          )
+        ) {
+          options(forexdatasets.stooq_blocked = TRUE)
+          stop("Stooq daily hits limit reached. Try again tomorrow.")
         }
+        page_snippet <- substr(rvest::html_text2(doc), 1, 300)
+        stop(sprintf("Table '%s' missing. Page preview: %s", css, page_snippet))
       }
 
-      if (!table_ready) {
-        stop("Table ", css, " did not load within ", timeout, " seconds")
-      }
-
-      # Extract the table HTML fragment
-      table_html <- b$Runtime$evaluate(
-        paste0("document.querySelector('", css, "').outerHTML")
-      )$result$value
-
-      b$close()
-      b <- NULL
-
-      # ---------- 3. Parse exactly as before ----------
       raw_data <- data.table::setDT(
-        rvest::read_html(table_html) |>
-          rvest::html_element(xpath = config$web[[data_source]]$x_path) |>
-          rvest::html_table(header = TRUE)
+        rvest::html_table(tbl, header = TRUE)
       )
+
+      raw_data[, `:=`(ticker = ticker, asset_class = asset_class)]
 
       if (nrow(raw_data) == 0) {
         stop("HTML table is empty")
       }
 
+      # Ensure target directory exists before writing
+      dir.create(dirname(file_path), recursive = TRUE, showWarnings = FALSE)
       data.table::fwrite(raw_data, file_path, nThread = 4)
 
       log_info(
@@ -574,9 +583,6 @@ web_scraper <- function(ticker, asset_class, data_source, url_path, config) {
         error = e$message
       )
       return(NULL)
-    },
-    finally = {
-      if (!is.null(b)) try(b$close(), silent = TRUE)
     }
   )
 }

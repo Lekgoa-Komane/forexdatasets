@@ -11,7 +11,6 @@ Depends:
     R (>= 4.4.0)
 Imports:
     arrow,
-    chromote,
     data.table,
     fs,
     logger,
@@ -27,7 +26,7 @@ Suggests:
     testthat (>= 3.0.0),
     withr,
     zip
-Config/roxygen2/version: 8.1.1
+Config/roxygen2/version: 8.1.2
 Config/testthat/edition: 3
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)

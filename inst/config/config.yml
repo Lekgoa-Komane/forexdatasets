@@ -51,6 +51,9 @@ paths:
 # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 
 web:
+  chrome_path: "/usr/bin/google-chrome-stable"
+  chrome_cache_dir: "~/.cache/stooq-chrome"
+
   stooq:
     base_url: "https://stooq.com"
     polite_path: "/q/d/?s="

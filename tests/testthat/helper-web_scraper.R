@@ -1,24 +1,22 @@
 # tests/testthat/helper-web_scraper.R
-# Fakes for the three outside things web_scraper() talks to:
-#   1. polite::bow()             (robots.txt session)
-#   2. robotstxt::paths_allowed() (robots.txt answer)
-#   3. chromote::ChromoteSession  (a real Chrome browser)
-# With these, a scraper test never starts Chrome and never touches the network.
-# Each fake lives only for the length of the test that creates it.
+# Fakes for external calls made by web_scraper():
+#   1. polite::bow() / robotstxt::paths_allowed() (robots.txt guard)
+#   2. base::system2() (headless Chrome --dump-dom output)
 
 default_scraped_table_html <- function() {
   paste0(
+    "<html><body>",
     '<table id="f13">',
-    "<thead><tr><th>Date</th><th>Close</th></tr></thead>",
+    "<thead><tr><th>Date</th><th>Open</th><th>High</th><th>Low</th><th>Close</th><th>Volume</th><th>Open Interest</th></tr></thead>",
     "<tbody>",
-    "<tr><td>2024-01-02</td><td>100</td></tr>",
-    "<tr><td>2024-01-03</td><td>101</td></tr>",
+    "<tr><td>2024-01-02</td><td>99</td><td>102</td><td>98</td><td>100</td><td>1,200</td><td>500</td></tr>",
+    "<tr><td>2024-01-03</td><td>100</td><td>104</td><td>99</td><td>101</td><td>1,500</td><td>520</td></tr>",
     "</tbody>",
-    "</table>"
+    "</table>",
+    "</body></html>"
   )
 }
 
-# Robots.txt guards: allowed = TRUE lets the scraper through.
 mock_scraper_guards <- function(allowed = TRUE, .env = parent.frame()) {
   testthat::local_mocked_bindings(
     bow = function(url, user_agent, force, delay) {
@@ -35,59 +33,27 @@ mock_scraper_guards <- function(allowed = TRUE, .env = parent.frame()) {
   invisible(NULL)
 }
 
-# A fake Chrome. Returns an environment that records what happened:
-#   state$closed    how many times the browser was closed
-#   state$navigated the pages it was sent to
-fake_chromote <- function(
-  table_ready = TRUE,
-  table_html = default_scraped_table_html(),
-  start_fails = FALSE,
+fake_chrome_cli <- function(
+  html_lines = default_scraped_table_html(),
+  fails = FALSE,
   .env = parent.frame()
 ) {
-  state <- new.env()
-  state$closed <- 0L
-  state$navigated <- character()
-
-  browser <- list(
-    Emulation = list(
-      setUserAgentOverride = function(...) NULL,
-      setDeviceMetricsOverride = function(...) NULL
-    ),
-    Page = list(
-      addScriptToEvaluateOnNewDocument = function(...) NULL,
-      navigate = function(url) {
-        state$navigated <- c(state$navigated, url)
-        NULL
-      }
-    ),
-    Runtime = list(
-      evaluate = function(expression) {
-        if (grepl("tbody tr", expression, fixed = TRUE)) {
-          list(result = list(value = table_ready))
-        } else {
-          list(result = list(value = table_html))
-        }
-      }
-    ),
-    close = function() {
-      state$closed <- state$closed + 1L
-      invisible(NULL)
-    }
-  )
-
-  generator <- list(
-    new = function() {
-      if (start_fails) {
-        stop("Chrome is not available")
-      }
-      browser
-    }
-  )
+  state <- new.env(parent = emptyenv())
+  state$calls <- list()
+  state$count <- 0L
 
   testthat::local_mocked_bindings(
-    ChromoteSession = generator,
-    .package = "forexdatasets",
+    system2 = function(command, args = character(), ...) {
+      state$count <- state$count + 1L
+      state$calls[[state$count]] <- list(command = command, args = args)
+      if (fails) {
+        stop("Headless Chrome failed")
+      }
+      html_lines
+    },
+    .package = "base",
     .env = .env
   )
+
   state
 }

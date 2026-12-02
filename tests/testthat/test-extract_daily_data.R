@@ -26,7 +26,8 @@ test_that("extract_daily_data routes local non-futures correctly (empty CSV)", {
       "low",
       "close",
       "volume",
-      "open_interest", "timeframe",
+      "open_interest",
+      "timeframe",
       "ticker",
       "asset_class"
     ) %in%
@@ -68,7 +69,8 @@ test_that("extract_daily_data routes local futures correctly", {
       "low",
       "close",
       "volume",
-      "open_interest", "timeframe",
+      "open_interest",
+      "timeframe",
       "ticker",
       "asset_class"
     ) %in%
@@ -243,25 +245,11 @@ test_that("extract_local_daily returns NULL when local non-futures file is missi
 })
 
 # Unit Tests for web_scraper
-test_that("web_scraper returns NULL when scraping encounters an error (e.g. invalid URL or session failure)", {
+test_that("web_scraper returns NULL when scraping encounters an error", {
   config <- make_valid_config()
+  mock_scraper_guards(allowed = TRUE)
+  fake_chrome_cli(fails = TRUE)
 
-  # Mock polite::bow() and robotstxt::paths_allowed() to pass the initial guards
-  local_mocked_bindings(
-    bow = function(url, user_agent, force, delay) {
-      list(url = "https://stooq.com", user_agent = user_agent)
-    },
-    .package = "polite"
-  )
-
-  local_mocked_bindings(
-    paths_allowed = function(paths, domain, bot, user_agent) {
-      TRUE
-    },
-    .package = "robotstxt"
-  )
-
-  # Pass an invalid URL path to trigger the tryCatch error block in web_scraper
   result <- web_scraper(
     ticker = "GC.F",
     asset_class = "Commodity_Futures",
@@ -274,23 +262,10 @@ test_that("web_scraper returns NULL when scraping encounters an error (e.g. inva
 })
 
 # Additional Test for extract_daily_data (Web Routing)
-test_that("extract_daily_data routes web sources (stooq/investing) to web_scraper correctly", {
+test_that("extract_daily_data routes stooq to web_scraper", {
   config <- make_valid_config()
-
-  # Mock polite::bow() and robotstxt::paths_allowed() to pass guards
-  local_mocked_bindings(
-    bow = function(url, user_agent, force, delay) {
-      list(url = "https://stooq.com", user_agent = user_agent)
-    },
-    .package = "polite"
-  )
-
-  local_mocked_bindings(
-    paths_allowed = function(paths, domain, bot, user_agent) {
-      TRUE
-    },
-    .package = "robotstxt"
-  )
+  mock_scraper_guards(allowed = TRUE)
+  state <- fake_chrome_cli(html_lines = character(0)) # empty output -> NULL
 
   ticker_row <- data.table(
     ticker = "GC.F",
@@ -298,12 +273,12 @@ test_that("extract_daily_data routes web sources (stooq/investing) to web_scrape
     data_source = "stooq"
   )
 
-  # This invokes the routing block in extract_daily_data for web sources
-  result <- extract_daily_data(ticker_row, "invalid-url", config)
+  result <- extract_daily_data(ticker_row, "https://example.com/data", config)
+
   expect_null(result)
+  expect_equal(state$count, 1L) # proves the call reached the scraper
 })
 
 # =============================================================================
 # WEB SCRAPER COMPREHENSIVE TESTS (FULLY ISOLATED & MOCKED)
 # =============================================================================
-

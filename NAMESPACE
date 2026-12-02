@@ -18,7 +18,6 @@ export(ticker_metadata)
 export(update_daily_data)
 export(update_h1_data)
 import(data.table)
-importFrom(chromote,ChromoteSession)
 importFrom(data.table,
   data.table,
   fifelse,
@@ -52,6 +51,7 @@ importFrom(robotstxt,paths_allowed)
 importFrom(rvest,
   html_element,
   html_table,
+  html_text2,
   read_html
 )
 importFrom(utils,

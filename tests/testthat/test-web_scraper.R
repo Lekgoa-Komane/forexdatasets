@@ -36,16 +36,24 @@ run_scraper <- function(config, data_source = "stooq", ticker = "gc.f") {
   )
 }
 
-test_that("web_scraper returns the scraped table, saves it, and closes the browser", {
+test_that("web_scraper returns scraped data, saves CSV, and passes URL to Chrome", {
   config <- scraper_config()
   mock_scraper_guards(allowed = TRUE)
-  state <- fake_chromote()
+  state <- fake_chrome_cli()
 
   result <- run_scraper(config)
 
   expect_s3_class(result, "data.table")
   expect_equal(nrow(result), 2)
-  expect_equal(names(result), c("Date", "Close"))
+  expect_true(all(
+    c("Date", "Close", "ticker", "asset_class") %in% names(result)
+  ))
+  expect_equal(state$count, 1L)
+  expect_true(any(grepl(
+    "https://example.com/data",
+    unlist(state$calls[[1]]$args),
+    fixed = TRUE
+  )))
 
   saved <- file.path(
     config$paths$local_base,
@@ -54,68 +62,77 @@ test_that("web_scraper returns the scraped table, saves it, and closes the brows
   )
   expect_true(file.exists(saved))
   expect_equal(nrow(data.table::fread(saved)), 2)
-
-  expect_equal(state$navigated, "https://example.com/data")
-  expect_equal(state$closed, 1L)
 })
 
-test_that("web_scraper does not start the browser when robots.txt disallows the site", {
+test_that("web_scraper does not invoke Chrome when robots.txt disallows access", {
   config <- scraper_config()
   mock_scraper_guards(allowed = FALSE)
-  state <- fake_chromote()
+  state <- fake_chrome_cli()
 
   result <- run_scraper(config)
 
   expect_null(result)
-  expect_length(state$navigated, 0)
-  expect_equal(state$closed, 0L)
+  expect_equal(state$count, 0L)
 })
 
-test_that("web_scraper gives up and closes the browser when the table never appears", {
+test_that("web_scraper returns NULL when headless Chrome returns empty output", {
   config <- scraper_config()
   mock_scraper_guards(allowed = TRUE)
-  state <- fake_chromote(table_ready = FALSE)
+  state <- fake_chrome_cli(html_lines = character(0))
 
   result <- run_scraper(config)
 
   expect_null(result)
-  expect_equal(state$closed, 1L)
+  expect_equal(state$count, 1L)
 })
 
-test_that("web_scraper returns NULL for a table that has no rows", {
+test_that("web_scraper returns NULL when target table element is missing", {
+  config <- scraper_config()
+  mock_scraper_guards(allowed = TRUE)
+  fake_chrome_cli(
+    html_lines = "<html><body><div id='other'></div></body></html>"
+  )
+
+  result <- run_scraper(config)
+
+  expect_null(result)
+})
+
+test_that("web_scraper returns NULL for a table with zero rows", {
   config <- scraper_config()
   mock_scraper_guards(allowed = TRUE)
   empty_table <- paste0(
-    '<table id="f13">',
+    "<html><body><table id='f13'>",
     "<thead><tr><th>Date</th><th>Close</th></tr></thead>",
-    "<tbody></tbody></table>"
+    "<tbody></tbody></table></body></html>"
   )
-  state <- fake_chromote(table_html = empty_table)
+  fake_chrome_cli(html_lines = empty_table)
 
   result <- run_scraper(config)
 
   expect_null(result)
-  expect_equal(state$closed, 1L)
 })
 
-test_that("web_scraper returns NULL when the file cannot be saved", {
-  config <- scraper_config(folder = NULL) # the target folder does not exist
-  mock_scraper_guards(allowed = TRUE)
-  state <- fake_chromote()
-
-  result <- run_scraper(config)
-
-  expect_null(result)
-  expect_equal(state$closed, 1L)
-})
-
-test_that("web_scraper returns NULL when the browser cannot start", {
+test_that("web_scraper returns NULL when saving the CSV fails", {
   config <- scraper_config()
   mock_scraper_guards(allowed = TRUE)
-  state <- fake_chromote(start_fails = TRUE)
+  fake_chrome_cli()
+  testthat::local_mocked_bindings(
+    fwrite = function(...) stop("Disk full"),
+    .package = "data.table"
+  )
 
   result <- run_scraper(config)
 
   expect_null(result)
-  expect_equal(state$closed, 0L)
+})
+
+test_that("web_scraper returns NULL when Chrome execution fails", {
+  config <- scraper_config()
+  mock_scraper_guards(allowed = TRUE)
+  fake_chrome_cli(fails = TRUE)
+
+  result <- run_scraper(config)
+
+  expect_null(result)
 })

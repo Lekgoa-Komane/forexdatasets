@@ -43,6 +43,8 @@ make_valid_config <- function() {
       subfolder = "csv"
     ),
     web = list(
+      chrome_path = "/usr/bin/google-chrome-stable",
+      chrome_cache_dir = "~/.cache/stooq-chrome",
       stooq = list(
         base_url = "https://stooq.com",
         polite_path = "/q/d/?s=",

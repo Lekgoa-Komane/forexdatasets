@@ -208,9 +208,33 @@ load_config <- function(
   # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   .require_keys(
     config$web,
-    c("stooq", "cftc", "delay_between_requests", "timeout", "poll_interval"),
+    c(
+      "chrome_path",
+      "chrome_cache_dir",
+      "stooq",
+      "cftc",
+      "delay_between_requests",
+      "timeout",
+      "poll_interval"
+    ),
     "web"
   )
+
+  if (
+    !.is_scalar_chr(config$web$chrome_path) ||
+      !file_exists(config$web$chrome_path)
+  ) {
+    log_error(
+      "web$chrome_path not found: {path}",
+      path = config$web$chrome_path
+    )
+    stop(sprintf("Chrome executable not found at: %s", config$web$chrome_path))
+  }
+
+  if (!.is_scalar_chr(config$web$chrome_cache_dir)) {
+    log_error("web$chrome_cache_dir must be a non-empty character string")
+    stop("web$chrome_cache_dir must be a non-empty character string")
+  }
 
   .require_keys(
     config$web$stooq,
