@@ -445,8 +445,8 @@ extract_local_daily <- function(
 #' @importFrom polite bow
 #' @importFrom robotstxt paths_allowed
 #' @importFrom rvest read_html html_element html_table html_text2
+#' @importFrom stats runif
 #' @noRd
-
 web_scraper <- function(ticker, asset_class, data_source, url_path, config) {
   log_info(
     "Loading daily (web): {ticker} from {url}",
@@ -454,6 +454,7 @@ web_scraper <- function(ticker, asset_class, data_source, url_path, config) {
     url = url_path
   )
 
+  # Stop early if Stooq already blocked us in this R session
   if (isTRUE(getOption("forexdatasets.stooq_blocked"))) {
     log_error("Skipping {ticker}: Stooq limit already reached", ticker = ticker)
     return(NULL)
@@ -461,16 +462,15 @@ web_scraper <- function(ticker, asset_class, data_source, url_path, config) {
 
   css <- config$web[[data_source]]$table_id
 
-  # 1. Prepare File Path (dynamically supports both Commodity_Futures & Currency_Futures)
   file_path <- file.path(
     config$paths$local_base,
     config$directory_map[[asset_class]]$daily[[data_source]],
     paste0(ticker, config$data_format$fut_extension)
   )
 
+  # Wait BEFORE the first request (bow() also downloads robots.txt)
   Sys.sleep(runif(1, 0.8, 1.2) * config$web$delay_between_requests)
 
-  # ---------- 1. Use polite session for robots.txt ----------
   session <- polite::bow(
     url = config$web[[data_source]]$base_url,
     user_agent = config$web$user_agent[1],
@@ -498,7 +498,6 @@ web_scraper <- function(ticker, asset_class, data_source, url_path, config) {
     log_info("Path allowed by robots.txt: {path}", path = session$url)
   }
 
-  # ---------- 2. Use Headless Chrome via CLI ----------
   tryCatch(
     {
       chrome_bin <- config$web$chrome_path
@@ -508,7 +507,6 @@ web_scraper <- function(ticker, asset_class, data_source, url_path, config) {
       )
       budget_ms <- as.integer(config$web$timeout * 1000)
 
-      # Automatically delete this worker's temporary Chrome profile when done
       on.exit(unlink(cache_dir, recursive = TRUE, force = TRUE), add = TRUE)
 
       html <- system2(
@@ -529,14 +527,13 @@ web_scraper <- function(ticker, asset_class, data_source, url_path, config) {
         ),
         stdout = TRUE,
         stderr = FALSE,
-        timeout = config$web$timeout * 3
+        timeout = config$web$timeout * 3 # real time must exceed the Chrome budget
       )
 
       if (length(html) == 0) {
         stop("Headless Chrome returned empty output")
       }
 
-      # ---------- 3. Parse table ----------
       doc <- rvest::read_html(paste(html, collapse = "\n"))
       tbl <- rvest::html_element(doc, css)
 
@@ -555,17 +552,12 @@ web_scraper <- function(ticker, asset_class, data_source, url_path, config) {
         stop(sprintf("Table '%s' missing. Page preview: %s", css, page_snippet))
       }
 
-      raw_data <- data.table::setDT(
-        rvest::html_table(tbl, header = TRUE)
-      )
-
-      raw_data[, `:=`(ticker = ticker, asset_class = asset_class)]
+      raw_data <- data.table::setDT(rvest::html_table(tbl, header = TRUE))
 
       if (nrow(raw_data) == 0) {
         stop("HTML table is empty")
       }
 
-      # Ensure target directory exists before writing
       dir.create(dirname(file_path), recursive = TRUE, showWarnings = FALSE)
       data.table::fwrite(raw_data, file_path, nThread = 4)
 
@@ -587,4 +579,4 @@ web_scraper <- function(ticker, asset_class, data_source, url_path, config) {
   )
 }
 
-################################################################################
+# >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>

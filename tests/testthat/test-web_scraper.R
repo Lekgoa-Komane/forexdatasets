@@ -1,18 +1,11 @@
 # tests/testthat/test-web_scraper.R
 # web_scraper(), fully isolated: no Chrome, no network, no real robots.txt.
-# Uses mock_scraper_guards() and fake_chromote() from helper-web_scraper.R.
-#
-# The two settings set below (scrape_timeout, poll_interval) keep these tests
-# fast. They only take effect once web_scraper() reads them (see the small code
-# change suggested with this file). Without the change the tests still pass,
-# but the "table never appears" test waits the full 15 seconds.
+# Uses mock_scraper_guards() and fake_chrome_cli() from helper-web_scraper.R.
 
 library(data.table)
 
 scraper_config <- function(folder = "stooq") {
   config <- make_valid_config()
-  config$web$scrape_timeout <- 0.3
-  config$web$poll_interval <- 0.01
   if (!is.null(folder)) {
     dir.create(
       file.path(
@@ -46,7 +39,7 @@ test_that("web_scraper returns scraped data, saves CSV, and passes URL to Chrome
   expect_s3_class(result, "data.table")
   expect_equal(nrow(result), 2)
   expect_true(all(
-    c("Date", "Close", "ticker", "asset_class") %in% names(result)
+    c("Date", "Close", "Volume", "Open Interest") %in% names(result)
   ))
   expect_equal(state$count, 1L)
   expect_true(any(grepl(

@@ -19,6 +19,7 @@ Imports:
     rlang,
     robotstxt,
     rvest,
+    stats,
     tidyselect,
     utils,
     yaml

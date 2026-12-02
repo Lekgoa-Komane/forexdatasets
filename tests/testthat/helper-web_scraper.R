@@ -2,6 +2,7 @@
 # Fakes for external calls made by web_scraper():
 #   1. polite::bow() / robotstxt::paths_allowed() (robots.txt guard)
 #   2. base::system2() (headless Chrome --dump-dom output)
+#   3. base::Sys.sleep() (no real waiting in tests)
 
 default_scraped_table_html <- function() {
   paste0(
@@ -29,6 +30,17 @@ mock_scraper_guards <- function(allowed = TRUE, .env = parent.frame()) {
     paths_allowed = function(paths, domain, bot, user_agent) allowed,
     .package = "robotstxt",
     .env = .env
+  )
+  # no real waiting in tests
+  testthat::local_mocked_bindings(
+    Sys.sleep = function(time) invisible(NULL),
+    .package = "base",
+    .env = .env
+  )
+  # a test must never inherit (or leave behind) the "Stooq blocked" flag
+  withr::local_options(
+    forexdatasets.stooq_blocked = NULL,
+    .local_envir = .env
   )
   invisible(NULL)
 }

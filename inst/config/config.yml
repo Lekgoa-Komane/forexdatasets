@@ -70,7 +70,7 @@ web:
     url: "https://www.cftc.gov/files/dea/history/"
 
   # Rate limiting (be respectful to the server)'
-  delay_between_requests: 60  # seconds'
+  delay_between_requests: 30  # seconds'
 
   # Timeout for requests'
   timeout: 30  # seconds'

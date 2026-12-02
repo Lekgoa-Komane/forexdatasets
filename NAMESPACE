@@ -54,6 +54,7 @@ importFrom(rvest,
   html_text2,
   read_html
 )
+importFrom(stats,runif)
 importFrom(utils,
   download.file,
   unzip
