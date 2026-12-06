@@ -15,8 +15,9 @@ Defaults to \code{system.file("config", "config.yml", package = "forexdatasets")
 \value{
 A named list containing the validated configuration. The list
 includes sections for \code{defaults}, \code{paths}, \code{web}, \code{asset_classes},
-\code{directory_map}, \code{data_format}, \code{cot_report}, \code{transformation}, \code{analysis},
-\code{paper_trading}, \code{database}, and \code{pipeline}.
+\code{directory_map}, \code{data_format}, \code{cot_report}, and \code{transformation}.
+Engine-side sections (\code{analysis}, \code{paper_trading}, \code{database},
+\code{pipeline}) are validated by \code{forexengine::load_engine_config()}.
 }
 \description{
 Reads a YAML configuration file, validates all critical sections and

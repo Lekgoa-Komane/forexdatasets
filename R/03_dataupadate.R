@@ -1,3 +1,5 @@
+# Update_Hourly --------------------------------------------------------
+
 #' Update hourly extracted data
 #'
 #' Cleans extracted hourly data, merges with existing historical parquet
@@ -26,9 +28,6 @@
 #' hourly_table <- extract_hourly_data(row, row$source_path, config)
 #' updated_h1 <- update_h1_data(hourly_table, config)
 #' }
-
-# Update_Hourly --------------------------------------------------------
-
 update_h1_data <- function(
   hourly_table,
   config
@@ -39,9 +38,9 @@ update_h1_data <- function(
     n_tickers = length(unique(hourly_table$ticker))
   )
 
-  # ============================================================================
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # STEP 1: INPUT VALIDATION
-  # ============================================================================
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # Check class FIRST before evaluating data frame properties like nrow()
   if (!is.data.table(hourly_table)) {
     stop(
@@ -100,9 +99,9 @@ update_h1_data <- function(
     )
   )
 
-  # ============================================================================
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # STEP 2: GLOBAL CLEAN (PRE-CONVERSION)
-  # ============================================================================
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # Remove duplicates by extraction key (keep first occurrence)
   log_info(paste0(
     "Starting deduplication for hourly_table with ",
@@ -120,9 +119,9 @@ update_h1_data <- function(
     n = nrow(hourly_table)
   )
 
-  # ============================================================================
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # STEP 3: PRELOAD ALL EXISTING DATA (vectorized I/O where possible)
-  # ============================================================================
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # Identify unique processing groups
   groups <- setorder(
     unique(hourly_table[, .(
@@ -133,9 +132,9 @@ update_h1_data <- function(
     asset_class
   )
 
-  # --------------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # BUILD EXISTING DATA PATH (CONFIG-DRIVEN)
-  # --------------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # Path components with config validation
   freq_folder <- config$paths$frequency_folders$h1 %||%
     "h1"
@@ -145,9 +144,9 @@ update_h1_data <- function(
     file_path := build_data_path(config, unique(timeframe), asset_class, ticker)
   ]
 
-  # ------------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # LOAD EXISTING DATA (IF FILE EXISTS - VECTTORISED CHECK)
-  # ------------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   log_info(
     "Preloading existing data for {n} tickers with pip_val mapping applied",
     n = nrow(groups)
@@ -278,9 +277,9 @@ update_h1_data <- function(
     n_tickers = length(unique(existing_all$ticker))
   )
 
-  # ------------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # ENSURE EXISTING DATA HAS ALL REQUIRED COLS
-  # ------------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   existing_all <- existing_all[, ..required_cols]
 
   data.table::setkeyv(
@@ -300,9 +299,9 @@ update_h1_data <- function(
     )
   )
 
-  # =========================================================================
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # STEP 4: GLOBAL ANTI-JOIN: Flag NEW records in ONE step
-  # =========================================================================
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   log_info(
     "Performing global anti-join to identify new records across {n} tickers",
     n = nrow(groups)
@@ -334,9 +333,9 @@ update_h1_data <- function(
     return(existing_all) # or return existing_all (if non-empty)
   }
 
-  # ============================================================================
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # STEP 5: MERGE AND FINAL CLEAN (SINGLE COMPREHENSIVE CLEAN)
-  # ============================================================================
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   log_info(
     paste0(
       "Merging new records with existing data and performing final ",
@@ -383,6 +382,7 @@ update_h1_data <- function(
   return(full_data)
 }
 
+# Update_Daily ---------------------------------------------------------
 
 #' Update daily extracted data
 #'
@@ -413,9 +413,6 @@ update_h1_data <- function(
 #' daily_table <- extract_daily_data(row, row$source_path, config)
 #' updated_daily <- update_daily_data(daily_table, config)
 #' }
-
-# Update_Daily ---------------------------------------------------------
-
 update_daily_data <- function(
   daily_table,
   config
@@ -426,9 +423,9 @@ update_daily_data <- function(
     n_tickers = length(unique(daily_table$ticker))
   )
 
-  # ============================================================================
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # STEP 0: INPUT VALIDATION
-  # ============================================================================
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # Check class FIRST before evaluating data frame properties like nrow()
   if (!is.data.table(daily_table)) {
     stop(
@@ -479,9 +476,9 @@ update_daily_data <- function(
     )
   }
 
-  # ============================================================================
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # STEP 1: GLOBAL CLEAN (PRE-CONVERSION)
-  # ============================================================================
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # Remove duplicates by extraction key (keep first occurrence)
   # daily_table <- daily_table[!duplicated(daily_table)]
   log_info(paste0(
@@ -500,9 +497,9 @@ update_daily_data <- function(
     n = nrow(daily_table)
   )
 
-  # ============================================================================
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # STEP 2: PRELOAD ALL EXISTING DATA (vectorized I/O where possible)
-  # ============================================================================
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # Identify unique processing groups
   groups <- setorder(
     unique(daily_table[, .(
@@ -513,9 +510,9 @@ update_daily_data <- function(
     asset_class
   )
 
-  # --------------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # BUILD EXISTING DATA PATH (CONFIG-DRIVEN)
-  # --------------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # Path components with config validation
   freq_folder <- config$paths$frequency_folders$daily %||%
     "daily"
@@ -524,9 +521,9 @@ update_daily_data <- function(
   existing_paths <- groups[,
     file_path := build_data_path(config, unique(timeframe), asset_class, ticker)
   ]
-  # ------------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # LOAD EXISTING DATA (IF FILE EXISTS - VECTTORISED CHECK)
-  # ------------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   log_info(
     "Preloading existing data for {n} tickers based on config-driven paths",
     n = nrow(groups)
@@ -667,9 +664,9 @@ update_daily_data <- function(
     n_tickers = length(unique(existing_all$ticker))
   )
 
-  # ----------------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # ENSURE EXISTING DATA HAS ALL REQUIRED COLS
-  # ----------------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   existing_all <- existing_all[, ..required_cols]
 
   data.table::setkeyv(
@@ -689,9 +686,9 @@ update_daily_data <- function(
     )
   )
 
-  # =========================================================================
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # STEP 3: GLOBAL ANTI-JOIN: Flag NEW records in ONE step
-  # =========================================================================
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   log_info(
     "Performing global anti-join to identify new records across {n} tickers",
     n = nrow(groups)
@@ -723,9 +720,9 @@ update_daily_data <- function(
     return(existing_all) # or return existing_all (if non-empty)
   }
 
-  # ============================================================================
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # STEP 4: MERGE AND FINAL CLEAN (SINGLE COMPREHENSIVE CLEAN)
-  # ============================================================================
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   log_info(
     paste0(
       "Merging new records with existing data and performing final ",
@@ -772,6 +769,7 @@ update_daily_data <- function(
   return(full_data)
 }
 
+# Aggregate_to_4Hour ------------------------------------------------------
 
 #' Aggregate hourly data to 4-hour OHLC
 #'
@@ -799,16 +797,13 @@ update_daily_data <- function(
 #' config <- load_config()
 #' h4_data <- aggregate_hourly_to_4hour(updated_h1, config)
 #' }
-
-# Aggregate_to_4Hour ------------------------------------------------------
-
 aggregate_hourly_to_4hour <- function(
   hourly_data,
   config
 ) {
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # STEP 0: INPUT VALIDATION & LOGGING
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   log_info(
     "Function entry - starting 4-hour summarization"
   )
@@ -907,9 +902,9 @@ aggregate_hourly_to_4hour <- function(
     uniqueN(hourly_data$ticker)
   ))
 
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # STEP 1: DATA QUALITY CHECKS
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   log_debug(
     "Performing data quality checks"
   )
@@ -986,9 +981,9 @@ aggregate_hourly_to_4hour <- function(
     ))
   }
 
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # STEP 2: AGGREGATE TO 4-HOUR OHLC (with tryCatch)
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   log_info(
     "Aggregating hourly data to 4-hour OHLC"
   )
@@ -1055,9 +1050,9 @@ aggregate_hourly_to_4hour <- function(
     nrow(four_hour_data)
   ))
 
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # STEP 3: FINAL CLEANUP & VALIDATION
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   log_info(
     "Performing final cleanup and validation"
   )
@@ -1102,6 +1097,7 @@ aggregate_hourly_to_4hour <- function(
   return(four_hour_data[])
 }
 
+# Aggregate_to_Weekly -----------------------------------------------------
 
 #' Aggregate daily data to weekly OHLC
 #'
@@ -1129,16 +1125,13 @@ aggregate_hourly_to_4hour <- function(
 #' config <- load_config()
 #' weekly_data <- aggregate_daily_to_weekly(updated_daily, config)
 #' }
-
-# Aggregate_to_Weekly -----------------------------------------------------
-
 aggregate_daily_to_weekly <- function(
   daily_data,
   config
 ) {
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # STEP 0: INPUT VALIDATION & LOGGING
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   log_info(
     "Function entry - starting weekly summarisation"
   )
@@ -1220,9 +1213,9 @@ aggregate_daily_to_weekly <- function(
     uniqueN(daily_data$ticker)
   ))
 
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # STEP 1: DATA QUALITY CHECKS
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   log_debug(
     "Performing data quality checks"
   )
@@ -1283,9 +1276,9 @@ aggregate_daily_to_weekly <- function(
     ))
   }
 
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # STEP 2: AGGREGATE TO WEEKLY OHLC (with tryCatch)
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   log_info(
     "Aggregating daily data to weekly OHLC"
   )
@@ -1350,9 +1343,21 @@ aggregate_daily_to_weekly <- function(
     nrow(weekly_data)
   ))
 
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+  # STEP 2B: DROP EACH TICKER'S FIRST (POSSIBLY PARTIAL) PERIOD
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+  # The first period of a ticker's history may hold only part of the period
+  # but it is stamped like a whole one. It is dropped for every ticker.
+  weekly_data <- drop_partial_first_period(
+    weekly_data,
+    daily_data,
+    "week",
+    config
+  )
+
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # STEP 3: FINAL CLEANUP & VALIDATION
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   log_info(
     "Performing final cleanup and validation"
   )
@@ -1393,6 +1398,8 @@ aggregate_daily_to_weekly <- function(
   return(weekly_data[])
 }
 
+# Aggregate_to_Monthly ----------------------------------------------------
+
 #' Aggregate daily data to monthly OHLC
 #'
 #' Aggregates daily data into monthly candles. Preserves ticker and asset
@@ -1419,16 +1426,13 @@ aggregate_daily_to_weekly <- function(
 #' config <- load_config()
 #' monthly_data <- aggregate_daily_to_monthly(updated_daily, config)
 #' }
-
-# Aggregate_to_Monthly ----------------------------------------------------
-
 aggregate_daily_to_monthly <- function(
   daily_data,
   config
 ) {
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # STEP 0: INPUT VALIDATION & LOGGING
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   log_info(
     "Function entry - starting monthly summarisation"
   )
@@ -1510,9 +1514,9 @@ aggregate_daily_to_monthly <- function(
     uniqueN(daily_data$ticker)
   ))
 
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # STEP 1: DATA QUALITY CHECKS
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   log_debug(
     "Performing data quality checks"
   )
@@ -1573,9 +1577,9 @@ aggregate_daily_to_monthly <- function(
     ))
   }
 
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # STEP 2: AGGREGATE TO MONTHLY OHLC (with tryCatch)
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   log_info(
     "Aggregating daily data to monthly OHLC"
   )
@@ -1602,7 +1606,7 @@ aggregate_daily_to_monthly <- function(
             floor_date(date_time, unit = mnt) + days(1),
             lubridate::wday(floor_date(date_time, unit = mnt)) == 7,
             floor_date(date_time, unit = mnt) + days(2),
-            default = floor_date(date_time)
+            default = floor_date(date_time, unit = mnt)
           )
         )
       ][, timeframe := freq_folder]
@@ -1640,9 +1644,21 @@ aggregate_daily_to_monthly <- function(
     nrow(monthly_data)
   ))
 
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+  # STEP 2B: DROP EACH TICKER'S FIRST (POSSIBLY PARTIAL) PERIOD
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+  # The first period of a ticker's history may hold only part of the period
+  # but it is stamped like a whole one. It is dropped for every ticker.
+  monthly_data <- drop_partial_first_period(
+    monthly_data,
+    daily_data,
+    "month",
+    config
+  )
+
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # STEP 3: FINAL CLEANUP & VALIDATION
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   log_info(
     "Performing final cleanup and validation"
   )
@@ -1683,6 +1699,7 @@ aggregate_daily_to_monthly <- function(
   return(monthly_data[])
 }
 
+# Aggregate_to_Quarterly --------------------------------------------------
 
 #' Aggregate daily data to quarterly OHLC
 #'
@@ -1710,16 +1727,13 @@ aggregate_daily_to_monthly <- function(
 #' config <- load_config()
 #' quarterly_data <- aggregate_daily_to_quarterly(updated_daily, config)
 #' }
-
-# Aggregate_to_Quarterly --------------------------------------------------
-
 aggregate_daily_to_quarterly <- function(
   daily_data,
   config
 ) {
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # STEP 0: INPUT VALIDATION & LOGGING
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   log_info(
     "Function entry - starting quarterly summarisation"
   )
@@ -1801,9 +1815,9 @@ aggregate_daily_to_quarterly <- function(
     uniqueN(daily_data$ticker)
   ))
 
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # STEP 1: DATA QUALITY CHECKS
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   log_debug(
     "Performing data quality checks"
   )
@@ -1864,9 +1878,9 @@ aggregate_daily_to_quarterly <- function(
     ))
   }
 
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # STEP 2: AGGREGATE TO QUARTERLY OHLC (with tryCatch)
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   log_info(
     "Aggregating daily data to quarterly OHLC"
   )
@@ -1893,7 +1907,7 @@ aggregate_daily_to_quarterly <- function(
             floor_date(date_time, unit = qrt) + days(1),
             lubridate::wday(floor_date(date_time, unit = qrt)) == 7,
             floor_date(date_time, unit = qrt) + days(2),
-            default = floor_date(date_time)
+            default = floor_date(date_time, unit = qrt)
           )
         )
       ][, timeframe := freq_folder]
@@ -1931,9 +1945,21 @@ aggregate_daily_to_quarterly <- function(
     nrow(quarterly_data)
   ))
 
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+  # STEP 2B: DROP EACH TICKER'S FIRST (POSSIBLY PARTIAL) PERIOD
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+  # The first period of a ticker's history may hold only part of the period
+  # but it is stamped like a whole one. It is dropped for every ticker.
+  quarterly_data <- drop_partial_first_period(
+    quarterly_data,
+    daily_data,
+    "quarter",
+    config
+  )
+
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   # STEP 3: FINAL CLEANUP & VALIDATION
-  # ----------------------------------------------------------------------
+  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   log_info(
     "Performing final cleanup and validation"
   )

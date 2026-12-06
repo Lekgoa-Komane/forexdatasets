@@ -400,6 +400,9 @@ extract_local_daily <- function(
           asset_class
         )]
 
+        # NEW: drop the close-only history (pairs and metals only)
+        dt <- drop_flat_history(dt, config)
+
         log_info(
           "Loaded {ticker} (local): {n} rows",
           ticker = ticker,

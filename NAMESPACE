@@ -7,6 +7,8 @@ export(aggregate_hourly_to_4hour)
 export(build_cot_path)
 export(build_data_path)
 export(cot_pipeline)
+export(drop_flat_history)
+export(drop_partial_first_period)
 export(extract_daily_data)
 export(extract_hourly_data)
 export(get_cot_dataset)
@@ -43,7 +45,8 @@ importFrom(lubridate,
   ceiling_date,
   days,
   floor_date,
-  minutes
+  minutes,
+  wday
 )
 importFrom(polite,bow)
 importFrom(rlang,"%||%")

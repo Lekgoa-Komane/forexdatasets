@@ -16,8 +16,9 @@
 #'
 #' @return A named list containing the validated configuration. The list
 #'   includes sections for `defaults`, `paths`, `web`, `asset_classes`,
-#'   `directory_map`, `data_format`, `cot_report`, `transformation`, `analysis`,
-#'    `paper_trading`, `database`, and `pipeline`.
+#'   `directory_map`, `data_format`, `cot_report`, and `transformation`.
+#'   Engine-side sections (`analysis`, `paper_trading`, `database`,
+#'   `pipeline`) are validated by \code{forexengine::load_engine_config()}.
 #'
 #' @importFrom fs file_exists dir_exists
 #' @importFrom yaml read_yaml
@@ -40,7 +41,7 @@
 #' }
 #'
 #' @seealso \code{\link[yaml]{read_yaml}}, \code{\link[fs]{file_exists}},
-#' \code{\link[fs]{dir_exists}}, \code{\link[logger]{log_error}}
+#'   \code{\link[fs]{dir_exists}}, \code{\link[logger]{log_error}}
 #'
 #' @note This function is designed to be called at the start of your ETL
 #' pipeline. By validating the configuration upfront, it prevents downstream
@@ -98,14 +99,8 @@ load_config <- function(
     "directory_map",
     "data_format",
     "cot_report",
-    "transformation",
-    "analysis",
-    "paper_trading",
-    "database",
-    "pipeline"
+    "transformation"
   )
-  # NOTE: "pipeline" is optional to preserve compatibility with minimal test fixtures,
-  #       but validated when present.
 
   missing_top_level <- setdiff(required_top_level, names(config))
   if (length(missing_top_level) > 0) {
@@ -528,305 +523,108 @@ load_config <- function(
   )
 
   # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-  # 9. analysis
+  # 8. transformation
   # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   .require_keys(
-    config$analysis,
+    config$transformation,
+    c("aggregation", "pip_factor", "flat_history", "first_period"),
+    "transformation"
+  )
+  .require_keys(
+    config$transformation$aggregation,
     c(
-      "sessions",
-      "trend_filter",
-      "swing_filter",
-      "choch_filter",
-      "signal_filter",
-      "backtest"
+      "daily_to_quarterly",
+      "daily_to_monthly",
+      "daily_to_weekly",
+      "h1_to_daily",
+      "h1_to_h4"
     ),
-    "analysis"
-  )
-
-  .require_keys(
-    config$analysis$sessions,
-    c(
-      "timezone_standard",
-      "kill_zone_buffer_minutes",
-      "asian",
-      "london",
-      "newyork",
-      "overlaps"
-    ),
-    "analysis$sessions"
-  )
-
-  .require_keys(
-    config$analysis$sessions$asian,
-    c("name", "start", "end"),
-    "analysis$sessions$asian"
-  )
-
-  .require_keys(
-    config$analysis$sessions$overlaps,
-    c("london_ny", "asian_london"),
-    "analysis$sessions$overlaps"
-  )
-
-  for (sess in c("london", "newyork")) {
-    s <- config$analysis$sessions[[sess]]
-    .require_keys(
-      s,
-      c(
-        "name",
-        "standard_time",
-        "daylight_time",
-        "dst_transition_dates",
-        "kill_zones"
-      ),
-      sprintf("analysis$sessions$%s", sess)
-    )
-    .require_keys(
-      s$standard_time,
-      c("start", "end"),
-      sprintf("analysis$sessions$%s$standard_time", sess)
-    )
-    .require_keys(
-      s$daylight_time,
-      c("start", "end"),
-      sprintf("analysis$sessions$%s$daylight_time", sess)
-    )
-    .require_keys(
-      s$dst_transition_dates,
-      c("start_dst", "end_dst"),
-      sprintf("analysis$sessions$%s$dst_transition_dates", sess)
-    )
-
-    if (length(s$kill_zones) == 0) {
-      log_error(
-        "analysis.sessions.{sess}.kill_zones must not be empty",
-        sess = sess
-      )
-      stop(sprintf("analysis$sessions$%s$kill_zones must not be empty", sess))
-    }
-    for (kz_name in names(s$kill_zones)) {
-      .require_keys(
-        s$kill_zones[[kz_name]],
-        c("start", "end"),
-        sprintf("analysis$sessions$%s$kill_zones$%s", sess, kz_name)
-      )
-    }
-  }
-
-  # trend_filter: lookback_period per timeframe
-  for (tf in c("weekly", "daily", "h4", "h1")) {
-    .require_keys(
-      config$analysis$trend_filter[[tf]],
-      c("lookback_period"),
-      sprintf("analysis$trend_filter$%s", tf)
-    )
-    lb <- config$analysis$trend_filter[[tf]]$lookback_period
-    if (!is.numeric(lb) || lb < 1) {
-      log_error(
-        "analysis.trend_filter.{tf}.lookback_period must be >= 1",
-        tf = tf
-      )
-      stop(sprintf(
-        "analysis$trend_filter$%s$lookback_period must be a positive number",
-        tf
-      ))
-    }
-  }
-
-  .require_keys(
-    config$analysis$swing_filter,
-    c("noise_filter", "sw_gap_bot", "sw_gap_top", "ob_filter", "obs"),
-    "analysis$swing_filter"
-  )
-  if (
-    !is.numeric(config$analysis$swing_filter$obs) ||
-      config$analysis$swing_filter$obs < 1
-  ) {
-    log_error("analysis.swing_filter.obs must be a positive number")
-    stop("analysis$swing_filter$obs must be a positive number")
-  }
-
-  .require_keys(
-    config$analysis$choch_filter,
-    c("choch_quant"),
-    "analysis$choch_filter"
+    "transformation$aggregation"
   )
   .require_keys(
-    config$analysis$signal_filter,
-    c(
-      "buffer_pipette",
-      "min_confluence",
-      "risk_pct",
-      "upper_gap",
-      "lower_gap",
-      "allowed_alignments",
-      "min_risk_reward",
-      "score_daily_overlap"
-    ),
-    "analysis$signal_filter"
+    config$transformation$pip_factor,
+    c("regex_pattern", "value_for_match", "default_value"),
+    "transformation$pip_factor"
   )
 
-  sf <- config$analysis$signal_filter
-  if (!(sf$lower_gap < sf$upper_gap)) {
-    log_error("analysis.signal_filter: lower_gap must be < upper_gap")
-    stop("analysis$signal_filter: lower_gap must be less than upper_gap")
+  # ---- flat_history: cutting the close-only history at the start of a ticker
+  .require_keys(
+    config$transformation$flat_history,
+    c("asset_classes", "min_flat_run", "min_bars_after"),
+    "transformation$flat_history"
+  )
+  flat_cfg <- config$transformation$flat_history
+
+  flat_classes <- unlist(flat_cfg$asset_classes)
+  if (!is.character(flat_classes) || length(flat_classes) == 0) {
+    log_error("transformation$flat_history$asset_classes must not be empty")
+    stop("transformation$flat_history$asset_classes must not be empty")
   }
-  if (!(is.numeric(sf$risk_pct) && sf$risk_pct > 0 && sf$risk_pct <= 1)) {
-    log_error("analysis.signal_filter.risk_pct must be in (0, 1]")
-    stop("analysis$signal_filter$risk_pct must be in (0, 1]")
-  }
-  if (length(sf$allowed_alignments) == 0) {
-    log_error("analysis.signal_filter.allowed_alignments must not be empty")
-    stop("analysis$signal_filter$allowed_alignments must not be empty")
-  }
-  if (
-    !is.logical(sf$score_daily_overlap) || length(sf$score_daily_overlap) != 1
-  ) {
+  unknown_classes <- setdiff(flat_classes, unlist(config$asset_classes$names))
+  if (length(unknown_classes) > 0) {
     log_error(
-      "analysis.signal_filter.score_daily_overlap must be a scalar logical"
-    )
-    stop("analysis$signal_filter$score_daily_overlap must be a scalar logical")
-  }
-
-  .require_keys(
-    config$analysis$backtest,
-    c("max_holding_candles", "trailing_stop"),
-    "analysis$backtest"
-  )
-  .require_keys(
-    config$analysis$backtest$trailing_stop,
-    c("trigger_pips", "step_pips"),
-    "analysis$backtest$trailing_stop"
-  )
-
-  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-  # 10. paper_trading
-  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-  .require_keys(
-    config$paper_trading,
-    c(
-      "currency",
-      "starting_balance",
-      "min_risk_pct",
-      "max_risk_pct",
-      "min_win_rate",
-      "minimum_months",
-      "start_date"
-    ),
-    "paper_trading"
-  )
-
-  pt <- config$paper_trading
-  if (!.is_scalar_chr(pt$currency)) {
-    log_error("paper_trading.currency must be a non-empty character string")
-    stop("paper_trading$currency must be a non-empty character string")
-  }
-  if (!is.numeric(pt$starting_balance) || pt$starting_balance <= 0) {
-    log_error("paper_trading.starting_balance must be positive")
-    stop("paper_trading$starting_balance must be positive")
-  }
-  if (!is.numeric(pt$minimum_months) || pt$minimum_months < 1) {
-    log_error("paper_trading.minimum_months must be >= 1")
-    stop("paper_trading$minimum_months must be >= 1")
-  }
-  if (pt$min_risk_pct > pt$max_risk_pct) {
-    log_error(
-      "paper_trading: min_risk_pct ({a}) must be <= max_risk_pct ({b})",
-      a = pt$min_risk_pct,
-      b = pt$max_risk_pct
-    )
-    stop("paper_trading: min_risk_pct must be <= max_risk_pct")
-  }
-  if (
-    !(is.numeric(pt$min_win_rate) &&
-      pt$min_win_rate >= 0 &&
-      pt$min_win_rate <= 1)
-  ) {
-    log_error("paper_trading.min_win_rate must be in [0, 1]")
-    stop("paper_trading$min_win_rate must be in [0, 1]")
-  }
-  if (is.na(as.Date(pt$start_date, optional = TRUE))) {
-    log_error(
-      "paper_trading.start_date is not a parseable date: {d}",
-      d = pt$start_date
+      "transformation$flat_history$asset_classes has unknown classes: {bad}",
+      bad = paste(unknown_classes, collapse = ", ")
     )
     stop(sprintf(
-      "paper_trading$start_date is not a valid date: %s",
-      pt$start_date
+      "transformation$flat_history$asset_classes has unknown classes: %s",
+      paste(unknown_classes, collapse = ", ")
     ))
   }
 
-  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-  # 11. database
-  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-  .require_keys(
-    config$database,
-    c(
-      "db_suffix",
-      "table_prefixes",
-      "index_column",
-      "pragma",
-      "batch_size",
-      "create_if_not_exists"
-    ),
-    "database"
-  )
-  .require_keys(
-    config$database$table_prefixes,
-    c("journal", "paper_trade"),
-    "database$table_prefixes"
-  )
-  .require_keys(
-    config$database$pragma,
-    c("journal_mode", "synchronous"),
-    "database$pragma"
-  )
-
-  if (
-    !is.character(config$database$index_column) ||
-      length(config$database$index_column) < 1
-  ) {
-    log_error("database$index_column must be a non-empty character vector")
-    stop("database$index_column must be a non-empty character vector")
+  .is_whole_number <- function(x, min_value) {
+    is.numeric(x) &&
+      length(x) == 1 &&
+      !is.na(x) &&
+      x == round(x) &&
+      x >= min_value
   }
-  if (
-    !is.numeric(config$database$batch_size) || config$database$batch_size < 1
-  ) {
-    log_error("database$batch_size must be a positive number")
-    stop("database$batch_size must be a positive number")
+  if (!.is_whole_number(flat_cfg$min_flat_run, 2)) {
+    log_error(
+      "transformation$flat_history$min_flat_run must be a whole number >= 2"
+    )
+    stop("transformation$flat_history$min_flat_run must be a whole number >= 2")
   }
-  if (
-    !is.logical(config$database$create_if_not_exists) ||
-      length(config$database$create_if_not_exists) != 1
-  ) {
-    log_error("database$create_if_not_exists must be a scalar logical")
-    stop("database$create_if_not_exists must be a scalar logical")
+  if (!.is_whole_number(flat_cfg$min_bars_after, 0)) {
+    log_error(
+      "transformation$flat_history$min_bars_after must be a whole number >= 0"
+    )
+    stop(
+      "transformation$flat_history$min_bars_after must be a whole number >= 0"
+    )
   }
 
-  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-  # Optional: pipeline (when present in config)
-  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-  if (!is.null(config$pipeline) && length(config$pipeline) > 0) {
-    if (!is.null(config$pipeline$parallel)) {
-      .require_keys(
-        config$pipeline$parallel,
-        c("enabled", "max_workers", "chunk_size"),
-        "pipeline$parallel"
+  # ---- first_period: holidays used to find a period's first business day
+  .require_keys(
+    config$transformation$first_period,
+    c("holidays"),
+    "transformation$first_period"
+  )
+  if (is.null(config$transformation$first_period$holidays)) {
+    log_error(
+      "transformation$first_period$holidays must be a list (use [] for none)"
+    )
+    stop(
+      "transformation$first_period$holidays must be a list (use [] for none)"
+    )
+  }
+  holidays <- as.character(unlist(config$transformation$first_period$holidays))
+  if (length(holidays) > 0) {
+    # "MM-DD" must be a real calendar day (2000 is a leap year, so 02-29 is ok)
+    real_day <- grepl("^\\d{2}-\\d{2}$", holidays) &
+      !is.na(suppressWarnings(as.Date(
+        paste0("2000-", holidays),
+        format = "%Y-%m-%d"
+      )))
+    if (!all(real_day)) {
+      log_error(
+        "transformation$first_period$holidays has invalid MM-DD values: {bad}",
+        bad = paste(holidays[!real_day], collapse = ", ")
       )
-    }
-    if (!is.null(config$pipeline$cache)) {
-      .require_keys(
-        config$pipeline$cache,
-        c("enabled", "directory", "ttl_hours"),
-        "pipeline$cache"
-      )
-    }
-    if (!is.null(config$pipeline$retry)) {
-      .require_keys(
-        config$pipeline$retry,
-        c("max_attempts", "backoff_seconds"),
-        "pipeline$retry"
-      )
+      stop(sprintf(
+        "transformation$first_period$holidays has invalid MM-DD values: %s",
+        paste(holidays[!real_day], collapse = ", ")
+      ))
     }
   }
 
@@ -849,8 +647,7 @@ load_config <- function(
   return(config)
 }
 
-
-# ticker_metadata ---------------------------------------------------------
+# ticker_metadata -------------------------------------------------------
 
 # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 # CREATE TICKER METADATA
