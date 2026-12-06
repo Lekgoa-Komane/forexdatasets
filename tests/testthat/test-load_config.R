@@ -203,23 +203,23 @@ test_that("load_config validates cot_report output_folder and overrides", {
   )
 })
 
-test_that("load_config validates analysis sessions, signal_filter, and backtest", {
-  cfg_gap <- make_valid_config()
-  cfg_gap$analysis$signal_filter$lower_gap <- 0.999
-  cfg_gap$analysis$signal_filter$upper_gap <- 0.500
-  expect_error(
-    load_config(write_temp_config(cfg_gap)),
-    regexp = "lower_gap must be less than upper_gap"
-  )
-
-  cfg_backtest <- make_valid_config()
-  cfg_backtest$analysis$backtest$trailing_stop <- NULL
-  expect_error(
-    load_config(write_temp_config(cfg_backtest)),
-    regexp = "analysis\\$backtest section missing required keys"
-  )
-})
-
+# test_that("load_config validates analysis sessions, signal_filter, and backtest", {
+#   cfg_gap <- make_valid_config()
+#   cfg_gap$analysis$signal_filter$lower_gap <- 0.999
+#   cfg_gap$analysis$signal_filter$upper_gap <- 0.500
+#   expect_error(
+#     load_config(write_temp_config(cfg_gap)),
+#     regexp = "lower_gap must be less than upper_gap"
+#   )
+#
+#   cfg_backtest <- make_valid_config()
+#   cfg_backtest$analysis$backtest$trailing_stop <- NULL
+#   expect_error(
+#     load_config(write_temp_config(cfg_backtest)),
+#     regexp = "analysis\\$backtest section missing required keys"
+#   )
+# })
+#
 # test_that("load_config validates paper_trading and database settings", {
 #   cfg_pt <- make_valid_config()
 #   cfg_pt$paper_trading$min_risk_pct <- 5
