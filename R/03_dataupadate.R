@@ -1376,14 +1376,8 @@ aggregate_daily_to_weekly <- function(
     "Function complete - Output: %d rows, %d tickers, date range: %s to %s",
     final_row_count,
     final_ticker_count,
-    format(
-      min(weekly_data$date_time),
-      "%Y-%m-%d"
-    ),
-    format(
-      max(weekly_data$date_time),
-      "%Y-%m-%d"
-    )
+    format(min(weekly_data$date_time), "%Y-%m-%d"),
+    format(max(weekly_data$date_time), "%Y-%m-%d")
   ))
 
   setorderv(
@@ -1677,14 +1671,8 @@ aggregate_daily_to_monthly <- function(
     "Function complete - Output: %d rows, %d tickers, date range: %s to %s",
     final_row_count,
     final_ticker_count,
-    format(
-      min(monthly_data$date_time),
-      "%Y-%m-%d"
-    ),
-    format(
-      max(monthly_data$date_time),
-      "%Y-%m-%d"
-    )
+    format(min(monthly_data$date_time, na.rm = TRUE), "%Y-%m-%d"),
+    format(max(monthly_data$date_time, na.rm = TRUE), "%Y-%m-%d")
   ))
 
   setorderv(
@@ -1980,14 +1968,8 @@ aggregate_daily_to_quarterly <- function(
     "Function complete - Output: %d rows, %d tickers, date range: %s to %s",
     final_row_count,
     final_ticker_count,
-    format(
-      min(quarterly_data$date_time),
-      "%Y-%m-%d"
-    ),
-    format(
-      max(quarterly_data$date_time),
-      "%Y-%m-%d"
-    )
+    format(min(quarterly_data$date_time, na.rm = TRUE), "%Y-%m-%d"),
+    format(max(quarterly_data$date_time, na.rm = TRUE), "%Y-%m-%d")
   ))
 
   setorderv(

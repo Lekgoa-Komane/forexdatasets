@@ -203,36 +203,118 @@ test_that("load_config validates cot_report output_folder and overrides", {
   )
 })
 
-# test_that("load_config validates analysis sessions, signal_filter, and backtest", {
-#   cfg_gap <- make_valid_config()
-#   cfg_gap$analysis$signal_filter$lower_gap <- 0.999
-#   cfg_gap$analysis$signal_filter$upper_gap <- 0.500
-#   expect_error(
-#     load_config(write_temp_config(cfg_gap)),
-#     regexp = "lower_gap must be less than upper_gap"
-#   )
-#
-#   cfg_backtest <- make_valid_config()
-#   cfg_backtest$analysis$backtest$trailing_stop <- NULL
-#   expect_error(
-#     load_config(write_temp_config(cfg_backtest)),
-#     regexp = "analysis\\$backtest section missing required keys"
-#   )
-# })
-#
-# test_that("load_config validates paper_trading and database settings", {
-#   cfg_pt <- make_valid_config()
-#   cfg_pt$paper_trading$min_risk_pct <- 5
-#   cfg_pt$paper_trading$max_risk_pct <- 2
-#   expect_error(
-#     load_config(write_temp_config(cfg_pt)),
-#     regexp = "min_risk_pct must be <= max_risk_pct"
-#   )
-#
-#   cfg_db <- make_valid_config()
-#   cfg_db$database$batch_size <- 0L
-#   expect_error(
-#     load_config(write_temp_config(cfg_db)),
-#     regexp = "database\\$batch_size must be a positive number"
-#   )
-# })
+test_that("load_config errors when transformation is missing a new section", {
+  cfg_no_flat <- make_valid_config()
+  cfg_no_flat$transformation$flat_history <- NULL
+  expect_error(
+    load_config(write_temp_config(cfg_no_flat)),
+    regexp = "transformation section missing required keys: flat_history"
+  )
+
+  cfg_no_period <- make_valid_config()
+  cfg_no_period$transformation$first_period <- NULL
+  expect_error(
+    load_config(write_temp_config(cfg_no_period)),
+    regexp = "transformation section missing required keys: first_period"
+  )
+})
+
+test_that("load_config returns the flat_history and first_period settings", {
+  result <- load_config(write_temp_config(make_valid_config()))
+
+  expect_equal(
+    unlist(result$transformation$flat_history$asset_classes),
+    "Currency_Pairs"
+  )
+  expect_equal(result$transformation$flat_history$min_flat_run, 3)
+  expect_equal(result$transformation$flat_history$min_bars_after, 250)
+  expect_equal(
+    unlist(result$transformation$first_period$holidays),
+    c("01-01", "12-25")
+  )
+})
+
+test_that("load_config validates transformation flat_history keys and classes", {
+  cfg_missing_key <- make_valid_config()
+  cfg_missing_key$transformation$flat_history$min_bars_after <- NULL
+  expect_error(
+    load_config(write_temp_config(cfg_missing_key)),
+    regexp = "transformation\\$flat_history section missing required keys: min_bars_after"
+  )
+
+  cfg_empty <- make_valid_config()
+  cfg_empty$transformation$flat_history$asset_classes <- list()
+  expect_error(
+    load_config(write_temp_config(cfg_empty)),
+    regexp = "flat_history\\$asset_classes must not be empty"
+  )
+
+  cfg_unknown <- make_valid_config()
+  cfg_unknown$transformation$flat_history$asset_classes <- c(
+    "Currency_Pairs",
+    "Crypto"
+  )
+  expect_error(
+    load_config(write_temp_config(cfg_unknown)),
+    regexp = "flat_history\\$asset_classes has unknown classes: Crypto"
+  )
+})
+
+test_that("load_config validates flat_history min_flat_run and min_bars_after", {
+  for (bad in list(1L, 2.5, "3", NA_integer_)) {
+    cfg <- make_valid_config()
+    cfg$transformation$flat_history$min_flat_run <- bad
+    expect_error(
+      load_config(write_temp_config(cfg)),
+      regexp = "min_flat_run must be a whole number >= 2"
+    )
+  }
+
+  for (bad in list(-1L, 10.5, "250")) {
+    cfg <- make_valid_config()
+    cfg$transformation$flat_history$min_bars_after <- bad
+    expect_error(
+      load_config(write_temp_config(cfg)),
+      regexp = "min_bars_after must be a whole number >= 0"
+    )
+  }
+
+  cfg_zero <- make_valid_config()
+  cfg_zero$transformation$flat_history$min_bars_after <- 0L
+  expect_no_error(load_config(write_temp_config(cfg_zero)))
+})
+
+test_that("load_config validates first_period holidays", {
+  cfg_missing <- make_valid_config()
+  cfg_missing$transformation$first_period <- list()
+  expect_error(
+    load_config(write_temp_config(cfg_missing)),
+    regexp = "transformation\\$first_period section missing required keys: holidays"
+  )
+
+  cfg_null <- make_valid_config()
+  cfg_null$transformation$first_period <- list(holidays = NULL)
+  expect_error(
+    load_config(write_temp_config(cfg_null)),
+    regexp = "holidays must be a list \\(use \\[\\] for none\\)"
+  )
+
+  for (bad in list("1-1", "02-30", "13-01", "Jan 1", "2024-01-01")) {
+    cfg <- make_valid_config()
+    cfg$transformation$first_period$holidays <- c("01-01", bad)
+    expect_error(
+      load_config(write_temp_config(cfg)),
+      regexp = "holidays has invalid MM-DD values"
+    )
+  }
+})
+
+test_that("load_config accepts an empty holiday list and a leap day", {
+  cfg_none <- make_valid_config()
+  cfg_none$transformation$first_period$holidays <- list()
+  expect_no_error(load_config(write_temp_config(cfg_none)))
+
+  cfg_leap <- make_valid_config()
+  cfg_leap$transformation$first_period$holidays <- c("02-29")
+  expect_no_error(load_config(write_temp_config(cfg_leap)))
+})

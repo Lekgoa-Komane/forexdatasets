@@ -502,31 +502,6 @@ load_config <- function(
   # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
   .require_keys(
     config$transformation,
-    c("aggregation", "pip_factor"),
-    "transformation"
-  )
-  .require_keys(
-    config$transformation$aggregation,
-    c(
-      "daily_to_quarterly",
-      "daily_to_monthly",
-      "daily_to_weekly",
-      "h1_to_daily",
-      "h1_to_h4"
-    ),
-    "transformation$aggregation"
-  )
-  .require_keys(
-    config$transformation$pip_factor,
-    c("regex_pattern", "value_for_match", "default_value"),
-    "transformation$pip_factor"
-  )
-
-  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-  # 8. transformation
-  # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-  .require_keys(
-    config$transformation,
     c("aggregation", "pip_factor", "flat_history", "first_period"),
     "transformation"
   )

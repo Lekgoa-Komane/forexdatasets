@@ -29,8 +29,13 @@ make_checks_daily <- function() {
   data.table(
     date_time = as.POSIXct(
       c(
-        "2020-01-06", "2020-01-07", "2020-01-08", "2020-01-09",
-        "2020-01-10", "2020-01-11", "2020-01-12"
+        "2020-01-02",
+        "2020-01-03",
+        "2020-01-06",
+        "2020-01-07",
+        "2020-01-08",
+        "2020-01-09",
+        "2020-01-10"
       ),
       tz = "UTC"
     ),
@@ -47,20 +52,31 @@ make_checks_daily <- function() {
 }
 
 aggregates <- list(
-  list(name = "aggregate_hourly_to_4hour",
-       fn = aggregate_hourly_to_4hour, make = make_checks_hourly),
-  list(name = "aggregate_daily_to_weekly",
-       fn = aggregate_daily_to_weekly, make = make_checks_daily),
-  list(name = "aggregate_daily_to_monthly",
-       fn = aggregate_daily_to_monthly, make = make_checks_daily),
-  list(name = "aggregate_daily_to_quarterly",
-       fn = aggregate_daily_to_quarterly, make = make_checks_daily)
+  list(
+    name = "aggregate_hourly_to_4hour",
+    fn = aggregate_hourly_to_4hour,
+    make = make_checks_hourly
+  ),
+  list(
+    name = "aggregate_daily_to_weekly",
+    fn = aggregate_daily_to_weekly,
+    make = make_checks_daily
+  ),
+  list(
+    name = "aggregate_daily_to_monthly",
+    fn = aggregate_daily_to_monthly,
+    make = make_checks_daily
+  ),
+  list(
+    name = "aggregate_daily_to_quarterly",
+    fn = aggregate_daily_to_quarterly,
+    make = make_checks_daily
+  )
 )
 
 # ---- the same checks for every function ----------------------------------
 
 for (spec in aggregates) {
-
   test_that(paste(spec$name, "rejects input that is not a data.table"), {
     config <- make_valid_config()
     expect_error(spec$fn(list(a = 1), config), "must be a data.table")
@@ -72,14 +88,17 @@ for (spec in aggregates) {
     expect_error(spec$fn(data, "not a list"), "config must be a non-null list")
   })
 
-  test_that(paste(spec$name, "rejects a config without a transformation section"), {
-    config <- make_valid_config()
-    config$transformation <- NULL
-    expect_error(
-      spec$fn(spec$make(), config),
-      "config missing required sections: 'transformation'"
-    )
-  })
+  test_that(
+    paste(spec$name, "rejects a config without a transformation section"),
+    {
+      config <- make_valid_config()
+      config$transformation <- NULL
+      expect_error(
+        spec$fn(spec$make(), config),
+        "config missing required sections: 'transformation'"
+      )
+    }
+  )
 
   test_that(paste(spec$name, "names the missing column"), {
     config <- make_valid_config()
@@ -95,16 +114,22 @@ for (spec in aggregates) {
     expect_error(spec$fn(data, config), "contains NAs in: close")
   })
 
-  test_that(paste(spec$name, "only logs a warning for negative prices and still returns data"), {
-    config <- make_valid_config()
-    data <- spec$make()
-    data[1, low := -1]
+  test_that(
+    paste(
+      spec$name,
+      "only logs a warning for negative prices and still returns data"
+    ),
+    {
+      config <- make_valid_config()
+      data <- spec$make()
+      data[1, low := -1]
 
-    result <- spec$fn(data, config)
+      result <- spec$fn(data, config)
 
-    expect_s3_class(result, "data.table")
-    expect_gt(nrow(result), 0)
-  })
+      expect_s3_class(result, "data.table")
+      expect_gt(nrow(result), 0)
+    }
+  )
 
   test_that(paste(spec$name, "returns an empty data.table for empty input"), {
     config <- make_valid_config()
@@ -175,8 +200,13 @@ make_fail_daily <- function() {
   data.table(
     date_time = as.POSIXct(
       c(
-        "2020-01-06", "2020-01-07", "2020-01-08", "2020-01-09",
-        "2020-01-10", "2020-01-11", "2020-01-12"
+        "2020-01-06",
+        "2020-01-07",
+        "2020-01-08",
+        "2020-01-09",
+        "2020-01-10",
+        "2020-01-11",
+        "2020-01-12"
       ),
       tz = "UTC"
     ),
@@ -196,55 +226,77 @@ make_fail_daily <- function() {
 # unit_key    : the config setting that holds its time unit
 # date_fn     : the lubridate function it uses to group the dates
 specs <- list(
-  list(name = "aggregate_hourly_to_4hour", fn = aggregate_hourly_to_4hour,
-       make = make_fail_hourly, unit_key = "h1_to_h4",
-       date_fn = "ceiling_date"),
-  list(name = "aggregate_daily_to_weekly", fn = aggregate_daily_to_weekly,
-       make = make_fail_daily, unit_key = "daily_to_weekly",
-       date_fn = "floor_date"),
-  list(name = "aggregate_daily_to_monthly", fn = aggregate_daily_to_monthly,
-       make = make_fail_daily, unit_key = "daily_to_monthly",
-       date_fn = "floor_date"),
-  list(name = "aggregate_daily_to_quarterly", fn = aggregate_daily_to_quarterly,
-       make = make_fail_daily, unit_key = "daily_to_quarterly",
-       date_fn = "floor_date")
+  list(
+    name = "aggregate_hourly_to_4hour",
+    fn = aggregate_hourly_to_4hour,
+    make = make_fail_hourly,
+    unit_key = "h1_to_h4",
+    date_fn = "ceiling_date"
+  ),
+  list(
+    name = "aggregate_daily_to_weekly",
+    fn = aggregate_daily_to_weekly,
+    make = make_fail_daily,
+    unit_key = "daily_to_weekly",
+    date_fn = "floor_date"
+  ),
+  list(
+    name = "aggregate_daily_to_monthly",
+    fn = aggregate_daily_to_monthly,
+    make = make_fail_daily,
+    unit_key = "daily_to_monthly",
+    date_fn = "floor_date"
+  ),
+  list(
+    name = "aggregate_daily_to_quarterly",
+    fn = aggregate_daily_to_quarterly,
+    make = make_fail_daily,
+    unit_key = "daily_to_quarterly",
+    date_fn = "floor_date"
+  )
 )
 
 for (spec in specs) {
+  test_that(
+    paste(
+      spec$name,
+      "stops with a clear message when the time unit is nonsense"
+    ),
+    {
+      config <- make_valid_config()
+      config$transformation$aggregation[[spec$unit_key]] <- "not a time unit"
 
-  test_that(paste(spec$name, "stops with a clear message when the time unit is nonsense"), {
-    config <- make_valid_config()
-    config$transformation$aggregation[[spec$unit_key]] <- "not a time unit"
-
-    expect_error(
-      spec$fn(spec$make(), config),
-      "Data aggregation failed"
-    )
-  })
-
-  test_that(paste(spec$name, "stops when the aggregation step raises a warning"), {
-    config <- make_valid_config()
-
-    if (spec$date_fn == "ceiling_date") {
-      testthat::local_mocked_bindings(
-        ceiling_date = function(...) warning("forced warning"),
-        .package = "forexdatasets"
-      )
-    } else {
-      testthat::local_mocked_bindings(
-        floor_date = function(...) {
-  warning("forced warning")
-  as.POSIXct("2020-01-01 00:00:00", tz = "UTC")
-},
-        .package = "forexdatasets"
+      expect_error(
+        spec$fn(spec$make(), config),
+        "Data aggregation failed"
       )
     }
+  )
 
-    expect_error(
-      spec$fn(spec$make(), config),
-      "Aggregation failed with warnings"
-    )
-  })
-  }
+  test_that(
+    paste(spec$name, "stops when the aggregation step raises a warning"),
+    {
+      config <- make_valid_config()
 
-  
+      if (spec$date_fn == "ceiling_date") {
+        testthat::local_mocked_bindings(
+          ceiling_date = function(...) warning("forced warning"),
+          .package = "forexdatasets"
+        )
+      } else {
+        testthat::local_mocked_bindings(
+          floor_date = function(...) {
+            warning("forced warning")
+            as.POSIXct("2020-01-01 00:00:00", tz = "UTC")
+          },
+          .package = "forexdatasets"
+        )
+      }
+
+      expect_error(
+        spec$fn(spec$make(), config),
+        "Aggregation failed with warnings"
+      )
+    }
+  )
+}
