@@ -19,7 +19,7 @@
 #'   \code{close}, \code{timeframe}, \code{ticker}, \code{asset_class}.
 #'   Returns \code{NULL} if the file cannot be read or processing fails.
 #'
-#' @import data.table
+#' @importFrom data.table fread setnames setorder data.table setDT fwrite
 #' @importFrom logger log_debug log_info log_error
 #' @export
 #'
@@ -162,7 +162,7 @@ extract_hourly_data <- function(
 #' @return A `data.table` of daily data, or `NULL` if the source is unknown
 #'   or extraction fails.
 #'
-#' @import data.table
+#' @importFrom data.table fread setnames setorder data.table setDT fwrite
 #' @importFrom logger log_warn log_error
 #' @export
 #'
@@ -248,7 +248,7 @@ extract_daily_data <- function(
 #'   `low`, `close`, `volume`, `open_interest`, `ticker`, `asset_class`.
 #'   Returns `NULL` on error.
 #'
-#' @import data.table
+#' @importFrom data.table fread setnames setorder data.table setDT fwrite
 #' @importFrom logger log_debug log_info log_error
 #' @noRd
 
@@ -443,7 +443,7 @@ extract_local_daily <- function(
 #' @return A `data.table` with the scraped data, or `NULL` if the scrape
 #'   fails or is disallowed by robots.txt.
 #'
-#' @import data.table
+#' @importFrom data.table fread setnames setorder data.table setDT fwrite
 #' @importFrom logger log_info log_error
 #' @importFrom polite bow
 #' @importFrom robotstxt paths_allowed

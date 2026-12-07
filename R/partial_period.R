@@ -26,7 +26,7 @@
 #'
 #' @return `agg` without the dropped candles, in the same row and column order.
 #'
-#' @import data.table
+#' @importFrom data.table is.data.table
 #' @importFrom lubridate floor_date wday
 #' @importFrom logger log_info
 #' @export

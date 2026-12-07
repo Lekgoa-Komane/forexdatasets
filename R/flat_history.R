@@ -27,7 +27,7 @@
 #' @return A `data.table` sorted by `asset_class`, `ticker` and `date_time`,
 #'   with the same columns as `dt`. The input is not changed.
 #'
-#' @import data.table
+#' @importFrom data.table copy setorderv fcoalesce
 #' @importFrom logger log_info
 #' @export
 #'

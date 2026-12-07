@@ -19,14 +19,28 @@ export(save_dataset)
 export(ticker_metadata)
 export(update_daily_data)
 export(update_h1_data)
-import(data.table)
 importFrom(data.table,
+  CJ,
+  copy,
   data.table,
+  fcase,
+  fcoalesce,
   fifelse,
+  first,
   fread,
+  fwrite,
+  is.data.table,
+  last,
   rbindlist,
   set,
-  setnames
+  setDT,
+  setattr,
+  setcolorder,
+  setkeyv,
+  setnames,
+  setorder,
+  setorderv,
+  uniqueN
 )
 importFrom(fs,
   dir_exists,

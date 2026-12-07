@@ -5,7 +5,9 @@
 #' to the other packages.
 #'
 #' @keywords internal
-#' @import data.table
+#' @importFrom data.table data.table setorder setorderv setkeyv setcolorder
+#' @importFrom data.table setattr setnames rbindlist uniqueN first last
+#' @importFrom data.table fifelse fcase fcoalesce fread fwrite setDT copy CJ set
 #' @importFrom logger log_debug log_info log_warn log_error
 "_PACKAGE"
 

@@ -17,7 +17,8 @@
 #'   `date_time`, `open`, `high`, `low`, `close`, `timeframe`, `ticker`,
 #'   `asset_class`. Deduplicated and merged with historical parquet data.
 #'
-#' @import data.table
+#' @importFrom data.table data.table setorder setorderv setkeyv setcolorder
+#' @importFrom data.table setattr rbindlist uniqueN first last fifelse fcase
 #' @importFrom logger log_info log_warn
 #' @importFrom rlang %||%
 #' @export
@@ -402,7 +403,8 @@ update_h1_data <- function(
 #'   `open_interest`, `timeframe`, `ticker`, `asset_class`. Deduplicated and
 #'   merged with historical parquet data.
 #'
-#' @import data.table
+#' @importFrom data.table data.table setorder setorderv setkeyv setcolorder
+#' @importFrom data.table setattr rbindlist uniqueN first last fifelse fcase
 #' @importFrom logger log_info log_warn
 #' @importFrom rlang %||%
 #' @export
@@ -787,7 +789,8 @@ update_daily_data <- function(
 #'   `date_time`, `open`, `high`, `low`, `close`, `timeframe`, `ticker`,
 #'   `asset_class`.
 #'
-#' @import data.table
+#' @importFrom data.table data.table setorder setorderv setkeyv setcolorder
+#' @importFrom data.table setattr rbindlist uniqueN first last fifelse fcase
 #' @importFrom logger log_info log_warn log_error log_debug
 #' @importFrom lubridate ceiling_date minutes
 #' @export
@@ -1115,7 +1118,8 @@ aggregate_hourly_to_4hour <- function(
 #'   `date_time`, `open`, `high`, `low`, `close`, `volume`,
 #'   `open_interest`, `timeframe`, `ticker`, `asset_class`.
 #'
-#' @import data.table
+#' @importFrom data.table data.table setorder setorderv setkeyv setcolorder
+#' @importFrom data.table setattr rbindlist uniqueN first last fifelse fcase
 #' @importFrom logger log_info log_warn log_error log_debug
 #' @importFrom lubridate floor_date
 #' @export
@@ -1410,7 +1414,8 @@ aggregate_daily_to_weekly <- function(
 #'   `date_time`, `open`, `high`, `low`, `close`, `volume`,
 #'   `open_interest`, `timeframe`, `ticker`, `asset_class`.
 #'
-#' @import data.table
+#' @importFrom data.table data.table setorder setorderv setkeyv setcolorder
+#' @importFrom data.table setattr rbindlist uniqueN first last fifelse fcase
 #' @importFrom logger log_info log_warn log_error log_debug
 #' @importFrom lubridate floor_date days
 #' @export
@@ -1705,7 +1710,8 @@ aggregate_daily_to_monthly <- function(
 #'   `date_time`, `open`, `high`, `low`, `close`, `volume`,
 #'   `open_interest`, `timeframe`, `ticker`, `asset_class`.
 #'
-#' @import data.table
+#' @importFrom data.table data.table setorder setorderv setkeyv setcolorder
+#' @importFrom data.table setattr rbindlist uniqueN first last fifelse fcase
 #' @importFrom logger log_info log_warn log_error log_debug
 #' @importFrom lubridate floor_date days
 #' @export

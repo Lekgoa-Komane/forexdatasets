@@ -656,7 +656,8 @@ load_config <- function(
 #'   \code{asset_class}, \code{ticker}, \code{frequency}, \code{type},
 #'   \code{data_source}, \code{extract_flag}, and \code{source_path}.
 #'
-#' @import data.table
+#' @importFrom data.table data.table rbindlist setnames setkeyv setorder
+#' @importFrom data.table CJ fifelse fcase set
 #' @importFrom logger log_info log_warn log_error skip_formatter
 #' @export
 #'
