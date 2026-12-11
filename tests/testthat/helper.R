@@ -3,13 +3,9 @@
 make_valid_config <- function() {
   local_base <- tempfile("local_base")
   forexdataset_base <- tempfile("forexdatasets")
-  forexengine_base <- tempfile("forexengine")
-  db_dir <- file.path(forexengine_base, "Databases")
 
   dir.create(local_base, recursive = TRUE)
   dir.create(forexdataset_base, recursive = TRUE)
-  dir.create(forexengine_base, recursive = TRUE)
-  dir.create(db_dir, recursive = TRUE)
 
   list(
     default = list(
@@ -18,11 +14,6 @@ make_valid_config <- function() {
     ),
     paths = list(
       local_base = local_base,
-      forexengine = list(
-        output_base = forexengine_base,
-        table_names = c("registry", "bos_choch", "reversal_watch"),
-        db_dir = db_dir
-      ),
       forexdataset = list(output_base = forexdataset_base),
       frequency_folders = list(
         h1 = "h1",

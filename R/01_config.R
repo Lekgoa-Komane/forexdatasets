@@ -141,7 +141,6 @@ load_config <- function(
     config$paths,
     c(
       "local_base",
-      "forexengine",
       "forexdataset",
       "frequency_folders",
       "file_suffixes",
@@ -153,17 +152,6 @@ load_config <- function(
   if (!.is_scalar_chr(config$paths$subfolder)) {
     log_error("paths$subfolder must be a non-empty character string")
     stop("paths$subfolder must be a non-empty character string")
-  }
-
-  .require_keys(
-    config$paths$forexengine,
-    c("output_base", "table_names", "db_dir"),
-    "paths$forexengine"
-  )
-
-  if (length(config$paths$forexengine$table_names) == 0) {
-    log_error("paths$forexengine$table_names must not be empty")
-    stop("paths$forexengine$table_names must not be empty")
   }
 
   .require_keys(
